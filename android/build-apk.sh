@@ -25,15 +25,33 @@ A="$ROOT/android"
 OUT="$A/build"
 APK="$ROOT/qestban.apk"
 
-# ۱) بیلد وب
-echo "==> npm run build"
-npm run build >/dev/null
+# ۱) بیلد وب — نسخه اندروید: اسکریپت کلاسیک (IIFE) چون ES Module روی file:// بلاک می‌شود
+echo "==> npm run build:android"
+npm run build:android >/dev/null
+
+# پس‌پردازش HTML برای file://:
+#  - اسکریپت کلاسیک + defer (بدون type=module و crossorigin)
+#  - حذف crossorigin از لینک CSS
+#  - حذف لینک manifest (فچ آن روی file:// با CORS بلاک می‌شود و در APK لازم نیست)
+echo "==> patch index.html for file://"
+node -e '
+const fs = require("fs");
+const p = "dist-android/index.html";
+let s = fs.readFileSync(p, "utf8");
+s = s.replace(/<script type="module"[^>]*src="\.\/app\.js"[^>]*><\/script>/, `<script defer src="./app.js"></script>`);
+s = s.replace(/(<link rel="stylesheet"[^>]*?)\s+crossorigin(\="[^"]*")?([^>]*>)/g, "$1$3");
+s = s.replace(/[ \t]*<link rel="manifest"[^>]*>\s*/g, "\n    ");
+fs.writeFileSync(p, s);
+const after = fs.readFileSync(p, "utf8");
+if (after.includes("module") || after.includes("crossorigin")) { console.error("patch failed"); process.exit(1); }
+console.log("ok");
+'
 
 # ۲) آماده‌سازی فایل‌های بیلد
 echo "==> prepare"
 rm -rf "$OUT"
 mkdir -p "$OUT/assets/www" "$OUT/gen" "$OUT/classes" "$OUT/dex"
-cp -r "$ROOT/dist/." "$OUT/assets/www/"
+cp -r "$ROOT/dist-android/." "$OUT/assets/www/"
 
 # ۳) کامپایل منابع و لینک APK
 echo "==> aapt2 compile+link"
@@ -43,7 +61,7 @@ echo "==> aapt2 compile+link"
   --manifest "$A/AndroidManifest.xml" \
   -A "$OUT/assets" \
   --min-sdk-version 21 --target-sdk-version 34 \
-  --version-code 2 --version-name 1.1 \
+  --version-code 3 --version-name 1.1.1 \
   --java "$OUT/gen" \
   "$OUT/res.zip"
 

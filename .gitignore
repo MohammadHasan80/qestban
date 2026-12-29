@@ -8,3 +8,4 @@ qestban.apk
 qestban.apk.idsig
 android/release.keystore
 android/KEYSTORE_INFO.md
+dist-android/
