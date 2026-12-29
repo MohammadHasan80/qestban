@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>قسط‌بان | مدیریت اقساط</title>
+    <meta name="description" content="اقساط خودت و دیگران را ثبت کن، سر موعد یادآوری بگیر و پرداخت‌ها را دنبال کن." />
+
+    <!-- PWA -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#1a6b5b" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1319" />
+
+    <!-- iOS: نصب به عنوان وب‌اپ از سافاری -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="قسط‌بان" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+
+    <!-- آیکون‌ها -->
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="icon" href="./logo.png" />
+
+    <script>
+      // Pre-paint theme stamp (no white flash when dark mode is active)
+      try {
+        var t = localStorage.getItem('qestban-theme') || 'system';
+        var dark = t === 'dark' || (t !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.backgroundColor = 'hsl(200 30% 7%)';
+        } else {
+          document.documentElement.style.backgroundColor = '#FAF3E3';
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

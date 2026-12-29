@@ -1,0 +1,162 @@
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./Vazirmatn-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./Vazirmatn-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./Vazirmatn-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./Vazirmatn-ExtraBold.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 33% 98%;
+    --foreground: 200 28% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 200 28% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 200 28% 12%;
+    --primary: 168 62% 24%;
+    --primary-foreground: 40 40% 98%;
+    --secondary: 40 24% 94%;
+    --secondary-foreground: 200 28% 18%;
+    --muted: 40 20% 95%;
+    --muted-foreground: 200 12% 44%;
+    --accent: 32 92% 52%;
+    --accent-foreground: 30 45% 12%;
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 200 16% 90%;
+    --input: 200 16% 90%;
+    --ring: 168 62% 24%;
+    --radius: 1rem;
+    --font-heading: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;
+  }
+
+  .dark {
+    --background: 200 30% 7%;
+    --foreground: 40 22% 96%;
+    --card: 200 26% 11%;
+    --card-foreground: 40 22% 96%;
+    --popover: 200 26% 11%;
+    --popover-foreground: 40 22% 96%;
+    --primary: 165 52% 46%;
+    --primary-foreground: 200 40% 8%;
+    --secondary: 200 20% 16%;
+    --secondary-foreground: 40 22% 96%;
+    --muted: 200 20% 15%;
+    --muted-foreground: 200 10% 64%;
+    --accent: 32 90% 58%;
+    --accent-foreground: 30 45% 10%;
+    --destructive: 0 62% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 200 18% 20%;
+    --input: 200 18% 20%;
+    --ring: 165 52% 46%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}
+
+@layer utilities {
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.sheet-anim {
+  animation: sheet-in 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.fade-anim {
+  animation: fade-in 0.2s ease-out;
+}
+.dialog-anim {
+  animation: dialog-in 0.18s ease-out;
+}
+.toast-anim {
+  animation: toast-in 0.25s ease-out;
+}
+.page-anim {
+  animation: page-in 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}

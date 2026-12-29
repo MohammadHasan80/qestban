@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# ساخت APK قسط‌بان بدون Gradle (aapt2 + javac + d8 + apksigner)
+#
+# پیش‌نیازها (مسیرها را با متغیرهای محیطی یا مقادیر پیش‌فرض بده):
+#   ANDROID_BT      پوشه build-tools (شامل aapt2, d8, apksigner, zipalign)
+#   ANDROID_JAR     مسیر android.jar پلتفرم
+#   JAVA_HOME       مسیر JDK (با javac)
+#
+# مثال:
+#   ANDROID_BT=/tmp/asdk/android-14 ANDROID_JAR=/tmp/asdk/android-34/android.jar \
+#   JAVA_HOME=/tmp/asdk/jdk-21.0.13.1+2 ./android/build-apk.sh
+
+set -euo pipefail
+
+BT="${ANDROID_BT:-/tmp/asdk/android-14}"
+AJAR="${ANDROID_JAR:-/tmp/asdk/android-34/android.jar}"
+JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(which java)")")}"
+KEYSTORE="$(dirname "$0")/release.keystore"
+KS_ALIAS="qestban"
+KS_PASS="qestban-1404"
+
+cd "$(dirname "$0")/.."
+ROOT="$PWD"
+A="$ROOT/android"
+OUT="$A/build"
+APK="$ROOT/qestban.apk"
+
+# ۱) بیلد وب
+echo "==> npm run build"
+npm run build >/dev/null
+
+# ۲) آماده‌سازی فایل‌های بیلد
+echo "==> prepare"
+rm -rf "$OUT"
+mkdir -p "$OUT/assets/www" "$OUT/gen" "$OUT/classes" "$OUT/dex"
+cp -r "$ROOT/dist/." "$OUT/assets/www/"
+
+# ۳) کامپایل منابع و لینک APK
+echo "==> aapt2 compile+link"
+"$BT/aapt2" compile --dir "$A/res" -o "$OUT/res.zip"
+"$BT/aapt2" link -o "$OUT/app.unsigned.apk" \
+  -I "$AJAR" \
+  --manifest "$A/AndroidManifest.xml" \
+  -A "$OUT/assets" \
+  --min-sdk-version 21 --target-sdk-version 34 \
+  --version-code 2 --version-name 1.1 \
+  --java "$OUT/gen" \
+  "$OUT/res.zip"
+
+# ۴) کامپایل جاوا و تبدیل به dex
+echo "==> javac + d8"
+"$JAVA_HOME/bin/javac" --release 8 -nowarn \
+  -classpath "$AJAR" \
+  -d "$OUT/classes" \
+  "$OUT/gen/com/qestban/app/R.java" \
+  "$A/src/com/qestban/app/MainActivity.java"
+"$BT/d8" --release --lib "$AJAR" --output "$OUT/dex" \
+  $(find "$OUT/classes" -name '*.class')
+
+# ۵) بسته‌بندی
+echo "==> package + align"
+cp "$OUT/app.unsigned.apk" "$OUT/app.apk"
+(cd "$OUT/dex" && zip -q "$OUT/app.apk" classes.dex)
+"$BT/zipalign" -f 4 "$OUT/app.apk" "$OUT/app.aligned.apk"
+
+# ۶) امضا
+echo "==> sign"
+if [ ! -f "$KEYSTORE" ]; then
+  echo "keystore not found: $KEYSTORE" >&2
+  exit 1
+fi
+"$BT/apksigner" sign \
+  --ks "$KEYSTORE" --ks-key-alias "$KS_ALIAS" \
+  --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
+  --out "$APK" "$OUT/app.aligned.apk"
+
+"$BT/apksigner" verify --print-certs "$APK" | head -4
+echo "==> OK: $APK ($(du -h "$APK" | cut -f1))"
