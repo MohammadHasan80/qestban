@@ -1,5 +1,5 @@
 // سرویس‌ورکر قسط‌بان — کارکرد آفلاین کامل
-const VERSION = 'qestban-v1.4.0'
+const VERSION = 'qestban-v1.5.0'
 const CORE = [
   './',
   './index.html',

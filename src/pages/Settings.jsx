@@ -288,7 +288,7 @@ export default function Settings() {
         </div>
       </section>
 
-      <p className="pb-2 text-center text-xs text-muted-foreground">قسط‌بان · نسخه ۱.۴</p>
+      <p className="pb-2 text-center text-xs text-muted-foreground">قسط‌بان · نسخه ۱.۵</p>
 
       <AlertDialog
         open={!!pending}

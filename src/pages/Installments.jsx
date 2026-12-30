@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react'
-import { CheckCheck, Plus, X, Search, ReceiptText } from '../lib/icons'
+import React, { useEffect, useMemo, useState } from 'react'
+import { CheckCheck, Plus, X, Search, ReceiptText, ChevronLeft } from '../lib/icons'
 import useInstallments from '../hooks/useInstallments'
 import InstallmentCard from '../components/InstallmentCard'
 import InstallmentFormSheet from '../components/InstallmentFormSheet'
-import { useToast } from '../ui/Toast'
 import PaidConfirm from '../ui/PaidConfirm'
+import Sheet, { SheetHeader, SheetTitle } from '../ui/Sheet'
+import { useToast } from '../ui/Toast'
 import { toFa, moneyWithUnit } from '../lib/format'
 import { daysFromToday } from '../lib/jalaali'
 
@@ -14,6 +15,26 @@ const FILTERS = [
   { key: 'overdue', label: 'معوق' },
   { key: 'paid', label: 'پرداخت‌شده' },
 ]
+
+// ترتیب نمایش — انتخاب کاربر؛ در localStorage ذخیره می‌شود
+const SORTS = [
+  { key: 'due-asc', label: 'نزدیک‌ترین سررسید', cmp: (a, b) => (a.due_date || '').localeCompare(b.due_date || '') },
+  { key: 'due-desc', label: 'دورترین سررسید', cmp: (a, b) => (b.due_date || '').localeCompare(a.due_date || '') },
+  { key: 'amount-desc', label: 'بیشترین مبلغ', cmp: (a, b) => (b.amount || 0) - (a.amount || 0) },
+  { key: 'amount-asc', label: 'کمترین مبلغ', cmp: (a, b) => (a.amount || 0) - (b.amount || 0) },
+  { key: 'created-desc', label: 'جدیدترین ثبت', cmp: (a, b) => (b.created_at || '').localeCompare(a.created_at || '') },
+  { key: 'created-asc', label: 'قدیمی‌ترین ثبت', cmp: (a, b) => (a.created_at || '').localeCompare(b.created_at || '') },
+]
+
+const SORT_KEY = 'qestban:sort'
+const loadSort = () => {
+  try {
+    const k = localStorage.getItem(SORT_KEY)
+    return SORTS.some((s) => s.key === k) ? k : 'due-asc'
+  } catch {
+    return 'due-asc'
+  }
+}
 
 function SelectionBar({ count, amount, busy, onConfirm, onCancel }) {
   return (
@@ -55,7 +76,15 @@ export default function Installments() {
   const [selectMode, setSelectMode] = useState(false)
   const [selected, setSelected] = useState([])
   const [busy, setBusy] = useState(false)
+  const [sort, setSort] = useState(loadSort)
+  const [sortOpen, setSortOpen] = useState(false)
   const [paidConfirm, setPaidConfirm] = useState(null)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SORT_KEY, sort)
+    } catch {}
+  }, [sort])
 
   const filtered = useMemo(() => {
     const q = search.trim()
@@ -67,6 +96,11 @@ export default function Installments() {
       return true
     })
   }, [items, filter, search])
+
+  const sorted = useMemo(() => {
+    const s = SORTS.find((x) => x.key === sort) || SORTS[0]
+    return [...filtered].sort(s.cmp)
+  }, [filtered, sort])
 
   const selectedAmount = useMemo(
     () => filtered.filter((x) => selected.includes(x.id)).reduce((s, x) => s + (x.amount || 0), 0),
@@ -106,6 +140,8 @@ export default function Installments() {
       setBusy(false)
     }
   }
+
+  const sortLabel = (SORTS.find((x) => x.key === sort) || SORTS[0]).label
 
   return (
     <div className="pt-4">
@@ -147,7 +183,7 @@ export default function Installments() {
         />
       </div>
 
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <div className="mb-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
         {FILTERS.map((f) => (
           <button
             key={f.key}
@@ -167,7 +203,16 @@ export default function Installments() {
         ))}
       </div>
 
-      {selectMode && filtered.length > 0 && (
+      <button
+        type="button"
+        onClick={() => setSortOpen(true)}
+        className="mb-4 flex min-h-11 w-full items-center justify-between rounded-xl border border-border bg-background px-3 text-sm"
+      >
+        <span className="font-medium">ترتیب: {sortLabel}</span>
+        <ChevronLeft className="h-4 w-4 text-muted-foreground" />
+      </button>
+
+      {selectMode && sorted.length > 0 && (
         <button
           type="button"
           onClick={() => setSelected(allSelected ? [] : filtered.map((x) => x.id))}
@@ -184,7 +229,7 @@ export default function Installments() {
             <div key={i} className="h-24 animate-pulse rounded-2xl bg-muted" />
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : sorted.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-14 text-center">
           <ReceiptText className="h-9 w-9 text-muted-foreground/60" />
           <p className="mt-3 font-semibold">قسطی پیدا نشد</p>
@@ -192,7 +237,7 @@ export default function Installments() {
         </div>
       ) : (
         <div className="space-y-2.5">
-          {filtered.map((item) => (
+          {sorted.map((item) => (
             <InstallmentCard
               key={item.id}
               item={item}
@@ -209,6 +254,32 @@ export default function Installments() {
 
       <InstallmentFormSheet open={formOpen} onOpenChange={setFormOpen} onSaved={reload} />
       <PaidConfirm data={paidConfirm} onClose={() => setPaidConfirm(null)} />
+
+      <Sheet open={sortOpen} onOpenChange={setSortOpen}>
+        <div className="px-4 pb-8">
+          <SheetHeader className="px-0 pb-3">
+            <SheetTitle className="text-right text-base">ترتیب نمایش</SheetTitle>
+          </SheetHeader>
+          <div className="space-y-1.5">
+            {SORTS.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => {
+                  setSort(s.key)
+                  setSortOpen(false)
+                }}
+                className={`flex min-h-12 w-full items-center justify-between rounded-xl border px-4 text-sm transition ${
+                  sort === s.key ? 'border-primary bg-primary/10 font-semibold text-primary' : 'border-border bg-background'
+                }`}
+              >
+                <span>{s.label}</span>
+                {sort === s.key ? <CheckCheck className="h-4 w-4" /> : null}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Sheet>
     </div>
   )
 }

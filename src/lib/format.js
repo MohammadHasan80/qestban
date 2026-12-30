@@ -34,7 +34,9 @@ export function statusFor(dueDate, paid) {
 
 export function digitSeparator() {
   try {
-    return localStorage.getItem('qestban:sep') || DEFAULT_SEP
+    const s = localStorage.getItem('qestban:sep')
+    // فقط دو گزینه مجاز است؛ مقدار قدیمی غیرمجاز → پیش‌فرض
+    return s === '.' ? s : DEFAULT_SEP
   } catch {
     return DEFAULT_SEP
   }
@@ -48,9 +50,7 @@ export function setDigitSeparator(sep) {
 
 export const SEPARATOR_OPTIONS = [
   { key: '٬', label: 'استاندارد' }, // ٬ U+066C
-  { key: '،', label: 'ویرگول' }, // ، U+060C
   { key: '.', label: 'نقطه' }, // .
-  { key: ' ', label: 'فاصله' }, // space
 ]
 
 // رشته ارقام لاتین → گروه‌بندی ۳تایی با جداکننده انتخابی و ارقام فارسی
@@ -106,4 +106,53 @@ export function compactMoney(n) {
   if (t >= 1e6) return `${fa(t / 1e6, t % 1e6 === 0 ? 0 : 1)} میلیون`
   if (t >= 1e3) return `${toFa(Math.round(t / 1e3))} هزار`
   return toFa(t)
+}
+
+// ————— عدد به حروف فارسی —————
+// 214600000 → «دویست و چهارده میلیون و ششصد هزار»
+
+const W_ONES = ['', 'یک', 'دو', 'سه', 'چهار', 'پنج', 'شش', 'هفت', 'هشت', 'نه']
+const W_TEENS = ['ده', 'یازده', 'دوازده', 'سیزده', 'چهارده', 'پانزده', 'شانزده', 'هفده', 'هجده', 'نوزده']
+const W_TENS = ['', '', 'بیست', 'سی', 'چهل', 'پنجاه', 'شصت', 'هفتاد', 'هشتاد', 'نود']
+const W_HUNDREDS = ['', 'صد', 'دویست', 'سیصد', 'چهارصد', 'پانصد', 'ششصد', 'هفتصد', 'هشتصد', 'نهصد']
+const W_SCALES = ['', 'هزار', 'میلیون', 'میلیارد', 'تریلیون']
+
+function threeDigitToWords(n) {
+  const parts = []
+  const h = Math.floor(n / 100)
+  const r = n % 100
+  if (h) parts.push(W_HUNDREDS[h])
+  if (r >= 10 && r < 20) {
+    parts.push(W_TEENS[r - 10])
+  } else {
+    const t = Math.floor(r / 10)
+    const o = r % 10
+    if (t) parts.push(W_TENS[t])
+    if (o) parts.push(W_ONES[o])
+  }
+  return parts.join(' و ')
+}
+
+export function numberToWords(n) {
+  let v = Math.floor(Math.abs(Number(n) || 0))
+  if (v === 0) return 'صفر'
+  const groups = []
+  while (v > 0) {
+    groups.push(v % 1000)
+    v = Math.floor(v / 1000)
+  }
+  const words = []
+  for (let i = groups.length - 1; i >= 0; i -= 1) {
+    const g = groups[i]
+    if (!g) continue
+    const scale = W_SCALES[i] || ''
+    if (!scale) {
+      words.push(threeDigitToWords(g))
+    } else if (g === 1 && i === 1) {
+      words.push('هزار') // «هزار» به جای «یک هزار»
+    } else {
+      words.push(`${threeDigitToWords(g)} ${scale}`)
+    }
+  }
+  return words.join(' و ')
 }

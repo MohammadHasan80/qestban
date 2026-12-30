@@ -4,7 +4,7 @@ import JalaliDatePicker from '../ui/JalaliDatePicker'
 import { Minus, Plus, Paperclip, X } from '../lib/icons'
 import { entities } from '../lib/store'
 import { useToast } from '../ui/Toast'
-import { toFa, compactMoney, formatMoney, parseDigits, groupFa, rawDigits } from '../lib/format'
+import { toFa, formatMoney, parseDigits, groupFa, rawDigits, numberToWords } from '../lib/format'
 import { todayStr, addJalaaliMonths } from '../lib/jalaali'
 import { fileToReceiptDataUrl } from '../lib/image'
 
@@ -25,7 +25,6 @@ function Field({ label, hint, children }) {
   )
 }
 
-const onlyDigits = (s, max = 4) => s.replace(/[^\d]/g, '').slice(0, max)
 const clampMin = (s, min) => {
   const n = parseInt(s, 10)
   if (!Number.isFinite(n) || n < min) return String(min)
@@ -176,7 +175,7 @@ export default function InstallmentFormSheet({ open, onOpenChange, installment, 
             </div>
           </Field>
 
-          <Field label="مبلغ هر قسط (تومان)" hint={amount > 0 ? compactMoney(amount) : ''}>
+          <Field label="مبلغ هر قسط (تومان)">
             <input
               value={groupFa(form.amount)}
               onChange={(e) => set('amount', rawDigits(e.target.value))}
@@ -185,6 +184,9 @@ export default function InstallmentFormSheet({ open, onOpenChange, installment, 
               dir="ltr"
               className={`${inputCls} num text-left`}
             />
+            {amount > 0 ? (
+              <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{numberToWords(amount)} تومان</p>
+            ) : null}
           </Field>
 
           {!isEdit && (
@@ -200,7 +202,7 @@ export default function InstallmentFormSheet({ open, onOpenChange, installment, 
                 </button>
                 <input
                   value={toFa(form.count)}
-                  onChange={(e) => set('count', onlyDigits(e.target.value, 4))}
+                  onChange={(e) => set('count', rawDigits(e.target.value, 4))}
                   onBlur={() => set('count', clampMin(form.count, 1))}
                   inputMode="numeric"
                   aria-label="تعداد اقساط"
@@ -232,7 +234,7 @@ export default function InstallmentFormSheet({ open, onOpenChange, installment, 
                 </button>
                 <input
                   value={toFa(form.interval)}
-                  onChange={(e) => set('interval', onlyDigits(e.target.value, 3))}
+                  onChange={(e) => set('interval', rawDigits(e.target.value, 3))}
                   onBlur={() => set('interval', clampMin(form.interval, 1))}
                   inputMode="numeric"
                   aria-label="فاصله بین اقساط به ماه"

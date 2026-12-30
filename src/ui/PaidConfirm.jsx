@@ -1,8 +1,9 @@
 import React, { useEffect } from 'react'
-import { CircleCheckBig } from '../lib/icons'
-import { formatMoney } from '../lib/format'
+import { CircleCheckBig, CalendarDays } from '../lib/icons'
+import { formatMoney, formatDate, toFa } from '../lib/format'
 
 // دیالوگ «قسط پرداخت شد» — بعد از علامت‌گذاری پرداخت
+// نشان می‌دهد کدام قسط (شماره در طرح) و در کدام ماه سررسید تأیید شد
 export default function PaidConfirm({ data, onClose }) {
   useEffect(() => {
     if (!data) return
@@ -12,6 +13,8 @@ export default function PaidConfirm({ data, onClose }) {
   }, [data, onClose])
 
   if (!data) return null
+  const which = data.total_count > 1 ? `قسط ${toFa(data.installment_no || 1)} از ${toFa(data.total_count)}` : 'قسط تک'
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" data-overlay>
       <div className="fade-anim absolute inset-0 bg-black/80" onClick={() => onClose?.()} />
@@ -20,7 +23,12 @@ export default function PaidConfirm({ data, onClose }) {
           <CircleCheckBig className="h-8 w-8" />
         </span>
         <h2 className="mt-4 font-heading text-lg font-bold">قسط پرداخت شد</h2>
-        <p className="mt-1 truncate text-sm text-muted-foreground">{data.title}</p>
+        <p className="mt-1 truncate text-sm font-medium">{data.title}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{which}</p>
+        <p className="mt-1.5 flex items-center justify-center gap-1 text-sm text-muted-foreground">
+          <CalendarDays className="h-4 w-4" />
+          سررسید {formatDate(data.due_date)}
+        </p>
         <p className="num mt-3 font-heading text-2xl font-extrabold leading-tight text-primary">
           {formatMoney(data.amount)}
           <span className="mr-1 text-sm font-medium">تومان</span>

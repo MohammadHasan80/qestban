@@ -4,7 +4,7 @@ import { CalendarClock, TriangleAlert, CircleCheck, ChartColumn, Plus, ChevronLe
 import useInstallments from '../hooks/useInstallments'
 import InstallmentCard from '../components/InstallmentCard'
 import InstallmentFormSheet from '../components/InstallmentFormSheet'
-import { toFa, compactMoney, moneyWithUnit, formatMoney } from '../lib/format'
+import { toFa, formatMoney, moneyWithUnit, numberToWords } from '../lib/format'
 import { daysFromToday } from '../lib/jalaali'
 import { computeTotals, thisMonthSummary } from '../lib/stats'
 import { useToast } from '../ui/Toast'
@@ -100,7 +100,7 @@ export default function Home() {
             <span>{formatMoney(remaining)}</span>
             <span className="text-base font-medium opacity-80">تومان</span>
           </p>
-          <p className="num mt-2 text-sm opacity-75">{compactMoney(remaining)} تومان</p>
+          <p className="mt-2 text-sm leading-6 opacity-75">{numberToWords(remaining)} تومان</p>
 
           <div className="mt-5">
             <div className="mb-1.5 flex items-center justify-between text-sm opacity-90">
