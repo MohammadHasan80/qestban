@@ -11,6 +11,7 @@ import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.KeyEvent;
@@ -37,12 +38,17 @@ public class MainActivity extends Activity {
 
     private static final int REQ_FILE = 1001;
     private static final int REQ_NOTIF = 1002;
+    private static final long EXIT_WINDOW_MS = 2500;
 
     public static final String CHANNEL_ID = "reminders";
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private String pendingPath;
+
+    // وضعیت صفحه برای دکمه برگشت — از سمت وب به‌روز می‌شود
+    private volatile String backState = "home";
+    private long lastBackAt = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -59,10 +65,10 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setAllowContentAccess(true);
         s.setAllowFileAccess(true);
-        s.setLoadWithOverviewMode(true);
-        s.setUseWideViewPort(true);
         s.setSupportZoom(false);
         s.setTextZoom(100); // بزرگ‌نمایی متن سیستم را نادیده بگیر (ظاهر ثابت مثل وب)
+        // توجه: setUseWideViewViewPort و setLoadWithOverviewMode عمداً خاموش‌اند؛
+        // با فعال بودن، صفحه در عرض دسکتاپ رندر و کوچک می‌شد (فیلدها نصف عرض می‌شدند)
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -77,20 +83,26 @@ public class MainActivity extends Activity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
-            // انتخاب فایل برای «بازگردانی از فایل»
+            // انتخاب فایل برای «رسید» و «بازگردانی از فایل»
+            // createIntent نوع فایل پذیرفته‌شده (accept) را رعایت می‌کند → دوربین/گالری برای رسید
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
                 try {
-                    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                    i.addCategory(Intent.CATEGORY_OPENABLE);
-                    i.setType("*/*");
-                    startActivityForResult(Intent.createChooser(i, "Select file"), REQ_FILE);
+                    startActivityForResult(params.createIntent(), REQ_FILE);
                     return true;
                 } catch (Exception e) {
-                    fileCallback = null;
-                    return false;
+                    try {
+                        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                        i.addCategory(Intent.CATEGORY_OPENABLE);
+                        i.setType("*/*");
+                        startActivityForResult(Intent.createChooser(i, "Select file"), REQ_FILE);
+                        return true;
+                    } catch (Exception e2) {
+                        fileCallback = null;
+                        return false;
+                    }
                 }
             }
         });
@@ -100,13 +112,46 @@ public class MainActivity extends Activity {
             if (url != null && url.startsWith("data:")) saveDataUrl(url);
         });
 
-        // پل جاوااسکریپت: تم سیستم، وضعیت اعلان و زمان‌بندی یادآوری‌ها
+        // پل جاوااسکریپت: تم سیستم، وضعیت اعلان، زمان‌بندی یادآوری‌ها و وضعیت دکمه برگشت
         web.addJavascriptInterface(new NativeBridge(), "QestbanNative");
 
         web.setBackgroundColor(0xFFFAF3E3); // همرنگ پس‌زمینه اپ تا فلش سفید نیفتد
         web.loadUrl("file:///android_asset/www/index.html");
 
         setContentView(web);
+    }
+
+    // ————— دکمه برگشت —————
+    // overlay: بستن شیت/دیالوگ باز → page: رفتن به صفحه خانه → home: دوبار برای خروج
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            String state = backState;
+            if ("overlay".equals(state)) {
+                dispatchEscape();
+                return true;
+            }
+            if ("page".equals(state)) {
+                if (web != null) web.evaluateJavascript("location.hash='#/'", null);
+                return true;
+            }
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastBackAt < EXIT_WINDOW_MS) {
+                finish();
+            } else {
+                lastBackAt = now;
+                Toast.makeText(this, "برای خروج دوباره دکمه برگشت را بزنید", Toast.LENGTH_SHORT).show();
+            }
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    private void dispatchEscape() {
+        if (web != null) {
+            web.evaluateJavascript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))", null);
+        }
     }
 
     // ————— پل جاوااسکریپت —————
@@ -161,6 +206,11 @@ public class MainActivity extends Activity {
                 // خطای ورودی؛ برنامه وب خودش پیام می‌دهد
             }
         }
+
+        @JavascriptInterface
+        public void setBackState(String state) {
+            if (state != null) backState = state;
+        }
     }
 
     private void dispatchNotifResult() {
@@ -202,7 +252,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ————— انتخاب فایل بازگردانی —————
+    // ————— انتخاب فایل —————
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -257,15 +307,5 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, "ذخیره پشتیبان انجام نشد", Toast.LENGTH_SHORT).show();
         }
-    }
-
-    @Override
-    public boolean onKeyDown(int keyCode, KeyEvent event) {
-        // دکمه بازگشت: اول تاریخچه وب، بعد خروج
-        if (keyCode == KeyEvent.KEYCODE_BACK && web != null && web.canGoBack()) {
-            web.goBack();
-            return true;
-        }
-        return super.onKeyDown(keyCode, event);
     }
 }

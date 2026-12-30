@@ -78,6 +78,21 @@
     @apply border-border;
   }
 
+  /* غیرفعال‌سازی انتخاب/کپی متن و منوی نگه‌داشتن لمس (به‌جز فیلدهای ورودی) */
+  * {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react'
 import { X } from '../lib/icons'
 
 // شیت پایین (Bottom Sheet) مثل اپ اصلی
+// data-overlay: برای مدیریت دکمه برگشت اندروید
 export default function Sheet({ open, onOpenChange, children }) {
   useEffect(() => {
     if (!open) return
@@ -16,10 +17,10 @@ export default function Sheet({ open, onOpenChange, children }) {
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50">
+    <div className="fixed inset-0 z-50" data-overlay>
       <div className="fade-anim absolute inset-0 bg-black/80" onClick={() => onOpenChange?.(false)} />
-      <div className="sheet-anim absolute inset-x-0 bottom-0 mx-auto max-h-[92dvh] w-full max-w-md overflow-hidden rounded-t-3xl border-t border-border/60 bg-card shadow-2xl">
-        <div className="flex justify-center pt-2">
+      <div className="sheet-anim absolute inset-x-0 bottom-0 mx-auto flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border-t border-border/60 bg-card shadow-2xl">
+        <div className="flex shrink-0 justify-center pt-2">
           <span className="h-1.5 w-10 rounded-full bg-muted-foreground/25" />
         </div>
         <button
@@ -30,14 +31,14 @@ export default function Sheet({ open, onOpenChange, children }) {
         >
           <X className="h-4 w-4" />
         </button>
-        {children}
+        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </div>
     </div>
   )
 }
 
 export function SheetHeader({ className = '', children }) {
-  return <div className={`px-4 pb-2 pt-3 ${className}`}>{children}</div>
+  return <div className={`shrink-0 px-4 pb-2 pt-3 ${className}`}>{children}</div>
 }
 
 export function SheetTitle({ className = '', children }) {

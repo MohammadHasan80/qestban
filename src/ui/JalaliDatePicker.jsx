@@ -5,6 +5,7 @@ import { JALALI_MONTHS, WEEKDAYS, toFa, formatDate } from '../lib/format'
 import Sheet, { SheetHeader, SheetTitle } from './Sheet'
 
 // انتخاب تاریخ شمسی مثل اپ اصلی
+// دکمه‌ی انتخاب همیشه نمایش داده می‌شود و تقویم در شیت پایین باز می‌شود
 export default function JalaliDatePicker({ value, onChange }) {
   const [open, setOpen] = useState(false)
   const initial = toJalaali(value) || toJalaali(todayStr())
@@ -33,7 +34,7 @@ export default function JalaliDatePicker({ value, onChange }) {
   }
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <>
       <button
         type="button"
         aria-label="انتخاب تاریخ"
@@ -47,7 +48,7 @@ export default function JalaliDatePicker({ value, onChange }) {
         <ChevronRight className="h-4 w-4 text-muted-foreground" />
       </button>
 
-      {open && (
+      <Sheet open={open} onOpenChange={setOpen}>
         <div className="px-4 pb-8">
           <SheetHeader className="px-0 pb-2">
             <SheetTitle className="text-right text-base">انتخاب تاریخ</SheetTitle>
@@ -117,7 +118,7 @@ export default function JalaliDatePicker({ value, onChange }) {
             امروز
           </button>
         </div>
-      )}
-    </Sheet>
+      </Sheet>
+    </>
   )
 }

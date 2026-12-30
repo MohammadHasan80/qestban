@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import ScreenHeader from '../components/ScreenHeader'
 import InstallmentFormSheet from '../components/InstallmentFormSheet'
@@ -7,7 +7,8 @@ import { useToast } from '../ui/Toast'
 import { entities } from '../lib/store'
 import { toFa, formatDate, statusFor, moneyWithUnit } from '../lib/format'
 import { todayStr } from '../lib/jalaali'
-import { User, CalendarDays, Pencil, Trash2 } from '../lib/icons'
+import { User, CalendarDays, Pencil, Trash2, Paperclip, X } from '../lib/icons'
+import { fileToReceiptDataUrl } from '../lib/image'
 
 const toneClass = {
   danger: 'bg-destructive/10 text-destructive',
@@ -37,6 +38,16 @@ export default function InstallmentDetail() {
   const [notFound, setNotFound] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [viewerOpen, setViewerOpen] = useState(false)
+  const receiptRef = useRef(null)
+
+  // بستن نمایشگر رسید با کلید Esc
+  useEffect(() => {
+    if (!viewerOpen) return
+    const onKey = (e) => e.key === 'Escape' && setViewerOpen(false)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [viewerOpen])
 
   const load = useCallback(async () => {
     try {
@@ -74,6 +85,32 @@ export default function InstallmentDetail() {
       navigate('/installments')
     } catch {
       toast.error('حذف نشد، دوباره تلاش کن')
+    }
+  }
+
+  async function onReceiptFile(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const url = await fileToReceiptDataUrl(file)
+      entities.Installment.update(id, { receipt: url })
+      load()
+      toast.success('رسید افزوده شد')
+    } catch (err) {
+      if (String(err?.message) === 'too-big') toast.error('حجم تصویر رسید زیاد است')
+      else toast.error('تصویر رسید خوانده نشد')
+    }
+  }
+
+  function removeReceipt() {
+    try {
+      entities.Installment.update(id, { receipt: '' })
+      setViewerOpen(false)
+      load()
+      toast.success('رسید حذف شد')
+    } catch {
+      toast.error('حذف رسید انجام نشد')
     }
   }
 
@@ -124,6 +161,40 @@ export default function InstallmentDetail() {
         </div>
       </section>
 
+      <section className="mt-4 rounded-2xl border border-border/70 bg-card p-4 shadow-sm">
+        <h2 className="mb-3 flex items-center gap-1.5 font-heading text-base font-bold">
+          <Paperclip className="h-4 w-4 text-muted-foreground" />
+          رسید
+        </h2>
+        {item.receipt ? (
+          <>
+            <button type="button" onClick={() => setViewerOpen(true)} className="w-full active:scale-[0.99]" aria-label="مشاهده رسید">
+              <img src={item.receipt} alt="رسید" className="max-h-72 w-full rounded-xl border border-border bg-muted object-contain" />
+            </button>
+            <button
+              type="button"
+              onClick={removeReceipt}
+              className="mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 text-sm font-medium text-destructive"
+            >
+              <Trash2 className="h-4 w-4" />
+              حذف رسید
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => receiptRef.current?.click()}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-background text-sm font-medium text-muted-foreground active:scale-[0.99]"
+            >
+              <Paperclip className="h-4 w-4" />
+              افزودن عکس رسید
+            </button>
+            <input ref={receiptRef} type="file" accept="image/*" className="hidden" onChange={onReceiptFile} />
+          </>
+        )}
+      </section>
+
       <div className="mt-4 space-y-2.5">
         <button
           type="button"
@@ -155,6 +226,30 @@ export default function InstallmentDetail() {
       </div>
 
       <InstallmentFormSheet open={editOpen} onOpenChange={setEditOpen} installment={item} onSaved={load} />
+
+      {viewerOpen && item.receipt && (
+        <div
+          className="fade-anim fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
+          data-overlay
+          onClick={() => setViewerOpen(false)}
+        >
+          <img
+            src={item.receipt}
+            alt="رسید"
+            className="max-h-full max-w-full object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
+          <button
+            type="button"
+            aria-label="بستن"
+            onClick={() => setViewerOpen(false)}
+            className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white active:scale-95"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+      )}
+
       <AlertDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}

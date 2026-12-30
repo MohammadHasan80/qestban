@@ -66,7 +66,7 @@ echo "==> aapt2 compile+link"
   --manifest "$A/AndroidManifest.xml" \
   -A "$OUT/assets" \
   --min-sdk-version 21 --target-sdk-version 34 \
-  --version-code 4 --version-name 1.2.0 \
+  --version-code 5 --version-name 1.3.0 \
   --java "$OUT/gen" \
   "$OUT/res.zip"
 

@@ -62,3 +62,4 @@ export const CircleX = make('CircleX', [<circle key="a" cx="12" cy="12" r="10" /
 export const CircleCheckBig = make('CircleCheckBig', [P('M21.801 10A10 10 0 1 1 17 3.335', 'a'), P('m9 11 3 3L22 4', 'b')])
 export const Download = make('Download', [P('M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'a'), <polyline key="b" points="7 10 12 15 17 10" />, <line key="c" x1="12" x2="12" y1="15" y2="3" />])
 export const Upload = make('Upload', [P('M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'a'), <polyline key="b" points="17 8 12 3 7 8" />, <line key="c" x1="12" x2="12" y1="3" y2="15" />])
+export const Paperclip = make('Paperclip', [P('m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48', 'a')])

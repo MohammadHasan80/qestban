@@ -12,7 +12,7 @@ import Settings from './pages/Settings'
 function AppShell({ children }) {
   const location = useLocation()
   return (
-    <div className="min-h-[100dvh] bg-background">
+    <div className="min-h-screen bg-background">
       <div className="safe-top mx-auto w-full max-w-2xl px-4 pb-36">
         <div key={location.pathname} className="page-anim">
           {children}

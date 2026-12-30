@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { Check } from '../lib/icons'
+import { Check, Paperclip } from '../lib/icons'
 import { toFa, formatDate, statusFor, formatMoney } from '../lib/format'
 
 const toneClass = {
@@ -25,6 +25,7 @@ export default function InstallmentCard({ item, onTogglePaid, selectable, select
       <div className="mt-2 flex items-center gap-2">
         <span className="num text-sm font-bold">{formatMoney(item.amount)}</span>
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${toneClass[status.tone]}`}>{status.text}</span>
+        {item.receipt ? <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : null}
       </div>
     </>
   )

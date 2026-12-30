@@ -33,11 +33,11 @@ export default function PersonFormSheet({ open, onOpenChange, contact, onSaved }
     }
   }
 
-  const inputCls = 'h-12 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  const inputCls = 'h-12 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <div className="overflow-y-auto px-4 pb-8">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
         <SheetHeader className="px-0 pb-3">
           <SheetTitle className="text-right text-base">{isEdit ? 'ویرایش شخص' : 'افزودن شخص'}</SheetTitle>
         </SheetHeader>
