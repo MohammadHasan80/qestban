@@ -33,6 +33,9 @@ npm run build:android >/dev/null
 #  - اسکریپت کلاسیک + defer (بدون type=module و crossorigin)
 #  - حذف crossorigin از لینک CSS
 #  - حذف لینک manifest (فچ آن روی file:// با CORS بلاک می‌شود و در APK لازم نیست)
+#  - تزریق پل تم سیستم: WebView اندروید prefers-color-scheme را همیشه روشن
+#    گزارش می‌دهد؛ این اسکریفت نتیجه‌ی واقعی تم سیستم را از پل جاوا می‌گیرد
+#    و matchMedia را پیش از اجرای برنامه اصلاح می‌کند (باید قبل از هر اسکریپت دیگر باشد)
 echo "==> patch index.html for file://"
 node -e '
 const fs = require("fs");
@@ -41,9 +44,11 @@ let s = fs.readFileSync(p, "utf8");
 s = s.replace(/<script type="module"[^>]*src="\.\/app\.js"[^>]*><\/script>/, `<script defer src="./app.js"></script>`);
 s = s.replace(/(<link rel="stylesheet"[^>]*?)\s+crossorigin(\="[^"]*")?([^>]*>)/g, "$1$3");
 s = s.replace(/[ \t]*<link rel="manifest"[^>]*>\s*/g, "\n    ");
+const bridge = `<script>(function(){try{var n=window.QestbanNative;if(n){var d=n.isSystemDark();var r=window.matchMedia.bind(window);window.matchMedia=function(q){var m=r(q);if(q&&q.indexOf("prefers-color-scheme")!==-1){try{Object.defineProperty(m,"matches",{get:function(){return d}})}catch(e){}}return m}}}catch(e){}})();</script>`;
+if (!s.includes("QestbanNative")) s = s.replace("<head>", "<head>" + bridge);
 fs.writeFileSync(p, s);
 const after = fs.readFileSync(p, "utf8");
-if (after.includes("module") || after.includes("crossorigin")) { console.error("patch failed"); process.exit(1); }
+if (after.includes("type=\"module\"") || after.includes("crossorigin") || !after.includes("QestbanNative")) { console.error("patch failed"); process.exit(1); }
 console.log("ok");
 '
 
@@ -61,7 +66,7 @@ echo "==> aapt2 compile+link"
   --manifest "$A/AndroidManifest.xml" \
   -A "$OUT/assets" \
   --min-sdk-version 21 --target-sdk-version 34 \
-  --version-code 3 --version-name 1.1.1 \
+  --version-code 4 --version-name 1.2.0 \
   --java "$OUT/gen" \
   "$OUT/res.zip"
 
@@ -71,7 +76,7 @@ echo "==> javac + d8"
   -classpath "$AJAR" \
   -d "$OUT/classes" \
   "$OUT/gen/com/qestban/app/R.java" \
-  "$A/src/com/qestban/app/MainActivity.java"
+  $(find "$A/src" -name '*.java')
 "$BT/d8" --release --lib "$AJAR" --output "$OUT/dex" \
   $(find "$OUT/classes" -name '*.class')
 

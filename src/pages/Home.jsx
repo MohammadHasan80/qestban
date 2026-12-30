@@ -8,6 +8,7 @@ import { toFa, compactMoney, moneyWithUnit } from '../lib/format'
 import { daysFromToday } from '../lib/jalaali'
 import { computeTotals, thisMonthSummary } from '../lib/stats'
 import { useToast } from '../ui/Toast'
+import { isNativeApp, nativeNotificationsEnabled, syncNativeReminders } from '../lib/reminders'
 
 function StatCard({ icon: Icon, label, value, tone = 'muted' }) {
   const color = tone === 'danger' ? 'text-destructive' : tone === 'primary' ? 'text-primary' : 'text-foreground'
@@ -39,6 +40,15 @@ export default function Home() {
   }, [items])
 
   const month = useMemo(() => thisMonthSummary(items), [items])
+
+  // همگام‌سازی خودکار یادآوری‌های بومی اندروید با داده‌های فعلی
+  useEffect(() => {
+    if (isNativeApp() && nativeNotificationsEnabled()) {
+      try {
+        syncNativeReminders(items)
+      } catch {}
+    }
+  }, [items])
 
   useEffect(() => {
     // یادآوری روزانه اعلان مرورگر (اگر اجازه داده شده باشد)

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Monitor, Moon, Sun, Bell, Smartphone, Download, Upload } from '../lib/icons'
+import { Monitor, Moon, Sun, Bell, Download, Upload, Smartphone } from '../lib/icons'
 import { useTheme } from '../context/ThemeContext'
 import useInstallments from '../hooks/useInstallments'
 import AlertDialog from '../ui/AlertDialog'
@@ -7,6 +7,17 @@ import { useToast } from '../ui/Toast'
 import { toFa } from '../lib/format'
 import { entities, exportBackup, importBackup, onDataChanged } from '../lib/store'
 import { toJalaali, todayStr } from '../lib/jalaali'
+import {
+  isNativeApp,
+  nativeNotificationsEnabled,
+  nativeRequestNotifications,
+  onNativeNotifResult,
+  nativeScheduledCount,
+  syncNativeReminders,
+  webNotifState,
+  webRequestPermission,
+  webNotify,
+} from '../lib/reminders'
 
 const THEMES = [
   { key: 'system', label: 'سیستم', icon: Monitor },
@@ -19,14 +30,28 @@ export default function Settings() {
   const { items } = useInstallments()
   const toast = useToast()
   const [mounted, setMounted] = useState(false)
-  const [notifState, setNotifState] = useState('default')
+  const [native, setNative] = useState(false)
+  const [nativeEnabled, setNativeEnabled] = useState(false)
+  const [scheduled, setScheduled] = useState(0)
+  const [webState, setWebState] = useState('default')
   const [contactCount, setContactCount] = useState(0)
   const [pending, setPending] = useState(null) // { text, installments, contacts }
   const fileRef = useRef(null)
 
+  const refreshNotif = () => {
+    if (isNativeApp()) {
+      setNative(true)
+      setNativeEnabled(nativeNotificationsEnabled())
+      setScheduled(nativeScheduledCount())
+    } else {
+      setNative(false)
+      setWebState(webNotifState())
+    }
+  }
+
   useEffect(() => {
     setMounted(true)
-    setNotifState('Notification' in window ? Notification.permission : 'unsupported')
+    refreshNotif()
   }, [])
 
   useEffect(() => {
@@ -37,12 +62,39 @@ export default function Settings() {
 
   const unpaidCount = items.filter((x) => x.status !== 'paid').length
 
-  async function enableNotifications() {
-    if (!('Notification' in window)) return
-    const result = await Notification.requestPermission()
-    setNotifState(result)
+  function syncNow(silent = false) {
+    const n = syncNativeReminders(items)
+    setScheduled(nativeScheduledCount())
+    if (n > 0) toast.success(`${toFa(n)} یادآوری زمان‌بندی شد`)
+    else if (!silent) toast.info('قسط پرداخت‌نشده‌ی آینده‌ای برای یادآوری نیست')
+    return n
+  }
+
+  useEffect(() => {
+    // نتیجه درخواست اجازه اعلان از سمت اندروید
+    return onNativeNotifResult((granted) => {
+      setNativeEnabled(granted)
+      if (granted) {
+        const n = syncNativeReminders(items)
+        setScheduled(nativeScheduledCount())
+        toast.success(n > 0 ? `اعلان‌ها فعال شد و ${toFa(n)} یادآوری زمان‌بندی شد` : 'اعلان‌ها فعال شد')
+      } else {
+        toast.error('اجازه اعلان داده نشد')
+      }
+    })
+  }, [items])
+
+  async function enableWebNotifications() {
+    const result = await webRequestPermission()
+    setWebState(result)
     if (result === 'granted') toast.success('اعلان مرورگر فعال شد')
     else if (result === 'denied') toast.error('اجازه اعلان داده نشد')
+    else if (result === 'unsupported') toast.info('این مرورگر از اعلان پشتیبانی نمی‌کند')
+  }
+
+  function testWebNotification() {
+    const ok = webNotify('قسط‌بان', 'اعلان‌ها درست کار می‌کنند ✓')
+    if (!ok) toast.error('نمایش اعلان ممکن نشد')
   }
 
   function backupFilename() {
@@ -127,20 +179,62 @@ export default function Settings() {
       <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm">
         <h2 className="mb-1 font-heading text-base font-bold">یادآوری سر موعد</h2>
         <p className="text-sm leading-6 text-muted-foreground">{toFa(unpaidCount)} قسط پرداخت‌نشده داری.</p>
-        <div className="mt-3 space-y-2.5">
-          <p className="rounded-xl bg-secondary p-3 text-sm leading-6 text-muted-foreground">
-            <Smartphone className="ml-1 inline h-4 w-4 align-[-3px]" />
-            یادآوری روی گوشی که برنامه بسته است هم زنگ بزند، فقط در نسخه نصب‌شده‌ی اندروید کار می‌کند.
-          </p>
-          <button
-            type="button"
-            onClick={enableNotifications}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background font-medium"
-          >
-            <Bell className="h-4 w-4" />
-            {notifState === 'granted' ? 'اعلان مرورگر فعال است' : 'فعال‌سازی اعلان مرورگر'}
-          </button>
-        </div>
+
+        {native ? (
+          <div className="mt-3 space-y-2.5">
+            <p className="rounded-xl bg-secondary p-3 text-sm leading-6 text-muted-foreground">
+              <Smartphone className="ml-1 inline h-4 w-4 align-[-3px]" />
+              یادآوری‌ها ساعت ۹ صبح روز سررسید زنگ می‌زنند؛ حتی وقتی برنامه بسته باشد.
+            </p>
+            {nativeEnabled ? (
+              <>
+                <p className="flex items-center gap-2 rounded-xl bg-primary/10 p-3 text-sm font-medium text-primary">
+                  <Bell className="h-4 w-4" />
+                  اعلان‌ها فعال است · {toFa(scheduled)} یادآوری زمان‌بندی شده
+                </p>
+                <button
+                  type="button"
+                  onClick={() => syncNow()}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background font-medium"
+                >
+                  به‌روزرسانی یادآوری‌ها
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={nativeRequestNotifications}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground"
+              >
+                <Bell className="h-4 w-4" />
+                فعال‌سازی اعلان‌ها
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="mt-3 space-y-2.5">
+            <p className="rounded-xl bg-secondary p-3 text-sm leading-6 text-muted-foreground">
+              در نسخه وب، اعلان فقط وقتی نمایش داده می‌شود که برنامه باز باشد؛ برای یادآوری همیشگی، نسخه اندروید را نصب کن.
+            </p>
+            <button
+              type="button"
+              onClick={enableWebNotifications}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background font-medium"
+            >
+              <Bell className="h-4 w-4" />
+              {webState === 'granted' ? 'اعلان مرورگر فعال است' : 'فعال‌سازی اعلان مرورگر'}
+            </button>
+            {webState === 'granted' && (
+              <button
+                type="button"
+                onClick={testWebNotification}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background text-sm font-medium"
+              >
+                ارسال اعلان آزمایشی
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm">
@@ -170,7 +264,7 @@ export default function Settings() {
         </div>
       </section>
 
-      <p className="pb-2 text-center text-xs text-muted-foreground">قسط‌بان · نسخه ۱.۱.۱</p>
+      <p className="pb-2 text-center text-xs text-muted-foreground">قسط‌بان · نسخه ۱.۲</p>
 
       <AlertDialog
         open={!!pending}

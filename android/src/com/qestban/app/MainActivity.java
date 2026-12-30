@@ -2,16 +2,19 @@ package com.qestban.app;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.KeyEvent;
-import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -19,23 +22,35 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends Activity {
 
     private static final int REQ_FILE = 1001;
+    private static final int REQ_NOTIF = 1002;
+
+    public static final String CHANNEL_ID = "reminders";
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
+    private String pendingPath;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        pendingPath = getIntent().getStringExtra("path");
+        ensureChannel(this);
 
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -49,7 +64,18 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setTextZoom(100); // بزرگ‌نمایی متن سیستم را نادیده بگیر (ظاهر ثابت مثل وب)
 
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                // ناوبری به قسط مربوطه وقتی از اعلان باز شده
+                if (pendingPath != null) {
+                    final String p = pendingPath;
+                    pendingPath = null;
+                    view.evaluateJavascript("try{location.hash='" + p + "'}catch(e){}", null);
+                }
+            }
+        });
+
         web.setWebChromeClient(new WebChromeClient() {
             // انتخاب فایل برای «بازگردانی از فایل»
             @Override
@@ -70,18 +96,113 @@ public class MainActivity extends Activity {
         });
 
         // ذخیره فایل پشتیبان (data: URL از دکمه «دانلود نسخه پشتیبان»)
-        web.setDownloadListener(new DownloadListener() {
-            @Override
-            public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimetype, long contentLength) {
-                if (url != null && url.startsWith("data:")) saveDataUrl(url);
-            }
+        web.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
+            if (url != null && url.startsWith("data:")) saveDataUrl(url);
         });
+
+        // پل جاوااسکریپت: تم سیستم، وضعیت اعلان و زمان‌بندی یادآوری‌ها
+        web.addJavascriptInterface(new NativeBridge(), "QestbanNative");
 
         web.setBackgroundColor(0xFFFAF3E3); // همرنگ پس‌زمینه اپ تا فلش سفید نیفتد
         web.loadUrl("file:///android_asset/www/index.html");
 
         setContentView(web);
     }
+
+    // ————— پل جاوااسکریپت —————
+
+    private class NativeBridge {
+
+        @JavascriptInterface
+        public boolean isSystemDark() {
+            int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+            return night == Configuration.UI_MODE_NIGHT_YES;
+        }
+
+        @JavascriptInterface
+        public boolean notificationsEnabled() {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 24) return nm != null && nm.areNotificationsEnabled();
+            return true;
+        }
+
+        @JavascriptInterface
+        public void requestNotifications() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+                } else {
+                    dispatchNotifResult();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String scheduledReminders() {
+            try {
+                return ReminderStore.all(MainActivity.this).toString();
+            } catch (Exception e) {
+                return "[]";
+            }
+        }
+
+        @JavascriptInterface
+        public void syncReminders(String json) {
+            try {
+                JSONArray arr = new JSONArray(json);
+                List<JSONObject> keep = new ArrayList<>();
+                long now = System.currentTimeMillis();
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.getJSONObject(i);
+                    if (o.optLong("at", 0) > now) keep.add(o);
+                }
+                ReminderStore.sync(MainActivity.this, keep);
+            } catch (Exception ignored) {
+                // خطای ورودی؛ برنامه وب خودش پیام می‌دهد
+            }
+        }
+    }
+
+    private void dispatchNotifResult() {
+        boolean ok;
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 24) ok = nm != null && nm.areNotificationsEnabled();
+        else ok = true;
+        web.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('qestban-notif-result',{detail:{granted:" + (ok ? "true" : "false") + "}}))",
+                null);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQ_NOTIF) {
+            dispatchNotifResult();
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // باز شدن از اعلان وقتی برنامه در حال اجراست
+        String path = intent.getStringExtra("path");
+        if (path != null && web != null) {
+            web.evaluateJavascript("try{location.hash='" + path + "'}catch(e){}", null);
+        }
+    }
+
+    public static void ensureChannel(Context ctx) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "یادآوری اقساط", NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setDescription("یادآوری سررسید اقساط");
+            nm.createNotificationChannel(ch);
+        }
+    }
+
+    // ————— انتخاب فایل بازگردانی —————
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -98,6 +219,8 @@ public class MainActivity extends Activity {
         }
         super.onActivityResult(requestCode, resultCode, data);
     }
+
+    // ————— ذخیره پشتیبان —————
 
     private void saveDataUrl(String url) {
         String where;
