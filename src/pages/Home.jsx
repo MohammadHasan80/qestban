@@ -4,10 +4,11 @@ import { CalendarClock, TriangleAlert, CircleCheck, ChartColumn, Plus, ChevronLe
 import useInstallments from '../hooks/useInstallments'
 import InstallmentCard from '../components/InstallmentCard'
 import InstallmentFormSheet from '../components/InstallmentFormSheet'
-import { toFa, compactMoney, moneyWithUnit } from '../lib/format'
+import { toFa, compactMoney, moneyWithUnit, formatMoney } from '../lib/format'
 import { daysFromToday } from '../lib/jalaali'
 import { computeTotals, thisMonthSummary } from '../lib/stats'
 import { useToast } from '../ui/Toast'
+import PaidConfirm from '../ui/PaidConfirm'
 import { isNativeApp, nativeNotificationsEnabled, syncNativeReminders } from '../lib/reminders'
 
 function StatCard({ icon: Icon, label, value, tone = 'muted' }) {
@@ -25,6 +26,7 @@ export default function Home() {
   const toast = useToast()
   const { items, loading, reload, togglePaid } = useInstallments()
   const [formOpen, setFormOpen] = useState(false)
+  const [paidConfirm, setPaidConfirm] = useState(null)
 
   const { unpaid, paid, overdue, upcoming, progress, remaining } = useMemo(() => {
     const n = items.filter((x) => x.status !== 'paid')
@@ -67,8 +69,10 @@ export default function Home() {
   }, [items])
 
   async function onToggle(item) {
+    const wasUnpaid = item.status !== 'paid'
     try {
       await togglePaid(item)
+      if (wasUnpaid) setPaidConfirm(item)
     } catch {
       toast.error('تغییر وضعیت ذخیره نشد')
     }
@@ -93,10 +97,10 @@ export default function Home() {
             مانده کل اقساط
           </div>
           <p className="num mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-heading text-[34px] font-extrabold leading-none">
-            <span>{compactMoney(remaining)}</span>
+            <span>{formatMoney(remaining)}</span>
             <span className="text-base font-medium opacity-80">تومان</span>
           </p>
-          <p className="num mt-2 text-sm opacity-75">{moneyWithUnit(remaining)}</p>
+          <p className="num mt-2 text-sm opacity-75">{compactMoney(remaining)} تومان</p>
 
           <div className="mt-5">
             <div className="mb-1.5 flex items-center justify-between text-sm opacity-90">
@@ -189,6 +193,7 @@ export default function Home() {
       </button>
 
       <InstallmentFormSheet open={formOpen} onOpenChange={setFormOpen} onSaved={reload} />
+      <PaidConfirm data={paidConfirm} onClose={() => setPaidConfirm(null)} />
     </div>
   )
 }

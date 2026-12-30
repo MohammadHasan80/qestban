@@ -4,6 +4,7 @@ import useInstallments from '../hooks/useInstallments'
 import InstallmentCard from '../components/InstallmentCard'
 import InstallmentFormSheet from '../components/InstallmentFormSheet'
 import { useToast } from '../ui/Toast'
+import PaidConfirm from '../ui/PaidConfirm'
 import { toFa, moneyWithUnit } from '../lib/format'
 import { daysFromToday } from '../lib/jalaali'
 
@@ -54,6 +55,7 @@ export default function Installments() {
   const [selectMode, setSelectMode] = useState(false)
   const [selected, setSelected] = useState([])
   const [busy, setBusy] = useState(false)
+  const [paidConfirm, setPaidConfirm] = useState(null)
 
   const filtered = useMemo(() => {
     const q = search.trim()
@@ -73,8 +75,10 @@ export default function Installments() {
   const allSelected = filtered.length > 0 && filtered.every((x) => selected.includes(x.id))
 
   async function onToggle(item) {
+    const wasUnpaid = item.status !== 'paid'
     try {
       await togglePaid(item)
+      if (wasUnpaid) setPaidConfirm(item)
     } catch {
       toast.error('تغییر وضعیت ذخیره نشد')
     }
@@ -204,6 +208,7 @@ export default function Installments() {
       {selectMode && <SelectionBar count={selected.length} amount={selectedAmount} busy={busy} onConfirm={confirmMany} onCancel={exitSelect} />}
 
       <InstallmentFormSheet open={formOpen} onOpenChange={setFormOpen} onSaved={reload} />
+      <PaidConfirm data={paidConfirm} onClose={() => setPaidConfirm(null)} />
     </div>
   )
 }

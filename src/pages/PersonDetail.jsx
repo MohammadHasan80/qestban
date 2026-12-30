@@ -6,6 +6,7 @@ import InstallmentFormSheet from '../components/InstallmentFormSheet'
 import PersonFormSheet from '../components/PersonFormSheet'
 import AlertDialog from '../ui/AlertDialog'
 import { useToast } from '../ui/Toast'
+import PaidConfirm from '../ui/PaidConfirm'
 import { entities } from '../lib/store'
 import useInstallments from '../hooks/useInstallments'
 import { toFa, moneyWithUnit } from '../lib/format'
@@ -21,6 +22,7 @@ export default function PersonDetail() {
   const [editOpen, setEditOpen] = useState(false)
   const [newOpen, setNewOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [paidConfirm, setPaidConfirm] = useState(null)
 
   const load = useCallback(async () => {
     const p = entities.Contact.get(id)
@@ -38,8 +40,10 @@ export default function PersonDetail() {
   const paidTotal = mine.filter((x) => x.status === 'paid').reduce((s, x) => s + (x.amount || 0), 0)
 
   async function onToggle(item) {
+    const wasUnpaid = item.status !== 'paid'
     try {
       await togglePaid(item)
+      if (wasUnpaid) setPaidConfirm(item)
     } catch {
       toast.error('تغییر وضعیت ذخیره نشد')
     }
@@ -151,6 +155,7 @@ export default function PersonDetail() {
 
       <InstallmentFormSheet open={newOpen} onOpenChange={setNewOpen} presetPerson={person.name} onSaved={reloadInstallments} />
       <PersonFormSheet open={editOpen} onOpenChange={setEditOpen} contact={person} onSaved={load} />
+      <PaidConfirm data={paidConfirm} onClose={() => setPaidConfirm(null)} />
       <AlertDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}

@@ -118,6 +118,11 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xFFFAF3E3); // همرنگ پس‌زمینه اپ تا فلش سفید نیفتد
         web.loadUrl("file:///android_asset/www/index.html");
 
+        // غیرفعال‌سازی کامل لمس طولانی: بدون ویبره و بدون رفتار پیش‌فرض
+        web.setHapticFeedbackEnabled(false);
+        web.setLongClickable(false);
+        web.setOnLongClickListener((v) -> true);
+
         setContentView(web);
     }
 

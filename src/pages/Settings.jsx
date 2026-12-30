@@ -4,7 +4,7 @@ import { useTheme } from '../context/ThemeContext'
 import useInstallments from '../hooks/useInstallments'
 import AlertDialog from '../ui/AlertDialog'
 import { useToast } from '../ui/Toast'
-import { toFa } from '../lib/format'
+import { toFa, groupFaWith, digitSeparator, setDigitSeparator, SEPARATOR_OPTIONS } from '../lib/format'
 import { entities, exportBackup, importBackup, onDataChanged } from '../lib/store'
 import { toJalaali, todayStr } from '../lib/jalaali'
 import {
@@ -34,6 +34,7 @@ export default function Settings() {
   const [nativeEnabled, setNativeEnabled] = useState(false)
   const [scheduled, setScheduled] = useState(0)
   const [webState, setWebState] = useState('default')
+  const [sep, setSep] = useState('٬')
   const [contactCount, setContactCount] = useState(0)
   const [pending, setPending] = useState(null) // { text, installments, contacts }
   const fileRef = useRef(null)
@@ -52,6 +53,7 @@ export default function Settings() {
   useEffect(() => {
     setMounted(true)
     refreshNotif()
+    setSep(digitSeparator())
   }, [])
 
   useEffect(() => {
@@ -177,6 +179,28 @@ export default function Settings() {
       </section>
 
       <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm">
+        <h2 className="mb-3 font-heading text-base font-bold">جداکننده ارقام</h2>
+        <div className="grid grid-cols-2 gap-2">
+          {SEPARATOR_OPTIONS.map((o) => (
+            <button
+              key={o.key}
+              type="button"
+              onClick={() => {
+                setDigitSeparator(o.key)
+                setSep(o.key)
+              }}
+              className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl border text-sm transition ${
+                sep === o.key ? 'border-primary bg-primary/10 font-semibold text-primary' : 'border-border bg-background text-muted-foreground'
+              }`}
+            >
+              <span className="num">{groupFaWith('2500000', o.key)}</span>
+              <span className="text-xs opacity-70">{o.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm">
         <h2 className="mb-1 font-heading text-base font-bold">یادآوری سر موعد</h2>
         <p className="text-sm leading-6 text-muted-foreground">{toFa(unpaidCount)} قسط پرداخت‌نشده داری.</p>
 
@@ -264,7 +288,7 @@ export default function Settings() {
         </div>
       </section>
 
-      <p className="pb-2 text-center text-xs text-muted-foreground">قسط‌بان · نسخه ۱.۳</p>
+      <p className="pb-2 text-center text-xs text-muted-foreground">قسط‌بان · نسخه ۱.۴</p>
 
       <AlertDialog
         open={!!pending}

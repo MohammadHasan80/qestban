@@ -92,6 +92,20 @@ function niceCeil(v) {
   return Math.ceil(v / mag) * mag
 }
 
+// کمان دونات: از زاویه a0 تا a1 (رادیان، ساعتگرد) بین شعاع‌های r0 و r1 حول مرکز
+function arcPath(cx, cy, r0, r1, a0, a1) {
+  const large = a1 - a0 > Math.PI ? 1 : 0
+  const x0 = cx + r1 * Math.cos(a0)
+  const y0 = cy + r1 * Math.sin(a0)
+  const x1 = cx + r1 * Math.cos(a1)
+  const y1 = cy + r1 * Math.sin(a1)
+  const x2 = cx + r0 * Math.cos(a1)
+  const y2 = cy + r0 * Math.sin(a1)
+  const x3 = cx + r0 * Math.cos(a0)
+  const y3 = cy + r0 * Math.sin(a0)
+  return `M ${x0} ${y0} A ${r1} ${r1} 0 ${large} 1 ${x1} ${y1} L ${x2} ${y2} A ${r0} ${r0} 0 ${large} 0 ${x3} ${y3} Z`
+}
+
 // نمودار دونات وضعیت کل بدهی
 export function DebtDonut({ paid, remaining, progress }) {
   const parts = [
@@ -102,36 +116,49 @@ export function DebtDonut({ paid, remaining, progress }) {
   if (parts.length === 0) return <p className="py-10 text-center text-sm text-muted-foreground">هنوز داده‌ای برای نمایش نیست</p>
 
   const total = parts.reduce((s, p) => s + p.value, 0)
-  const R = 61
-  const r = 42.5
-  const C = 50
-  const cx = 80
-  let startAngle = -Math.PI / 2
+  const CX = 80
+  const CY = 80
+  const R1 = 64 // شعاع بیرونی
+  const R0 = 44 // شعاع داخلی
+  const PAD = 0.03 // فاصله بین قطاع‌ها (~1.7 درجه)
+
+  const single = parts.length === 1
+
+  // زاویه‌های قطاع‌ها (شروع از بالای دایره، ساعتگرد)
+  let angle = -Math.PI / 2
+  const segments = parts.map((p) => {
+    const sweep = (p.value / total) * Math.PI * 2
+    const seg = { ...p, a0: angle, a1: angle + sweep, sweep }
+    angle += sweep
+    return seg
+  })
 
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row">
       <div dir="ltr" className="relative h-40 w-40 shrink-0">
         <svg viewBox="0 0 160 160" className="h-full w-full">
-          {parts.map((p) => {
-            const angle = (p.value / total) * Math.PI * 2
-            const endAngle = startAngle + angle - 0.035 /* paddingAngle ~2deg */
-            const x1 = cx + R * Math.cos(startAngle)
-            const y1 = C + R * Math.sin(startAngle)
-            const x2 = cx + R * Math.cos(endAngle)
-            const y2 = C + R * Math.sin(endAngle)
-            const xi = cx + r * Math.cos(endAngle)
-            const yi = C + r * Math.sin(endAngle)
-            const xo = cx + r * Math.cos(startAngle)
-            const yo = C + r * Math.sin(startAngle)
-            const large = angle > Math.PI ? 1 : 0
-            const d = `M ${x1} ${y1} A ${R} ${R} 0 ${large} 1 ${x2} ${y2} L ${xi} ${yi} A ${r} ${r} 0 ${large} 0 ${xo} ${yo} Z`
-            startAngle += angle
-            return <path key={p.name} d={d} fill={p.color} />
-          })}
+          {single ? (
+            // یک قطاع کامل: حلقه با دایره ضخیم (کمان ۳۶۰ درجه در SVG یک‌تکه ممکن نیست)
+            <circle
+              cx={CX}
+              cy={CY}
+              r={(R0 + R1) / 2}
+              fill="none"
+              stroke={parts[0].color}
+              strokeWidth={R1 - R0}
+            />
+          ) : (
+            segments.map((seg) => {
+              const a0 = seg.a0 + PAD / 2
+              const a1 = seg.a1 - PAD / 2
+              if (a1 <= a0) return null
+              return <path key={seg.name} d={arcPath(CX, CY, R0, R1, a0, a1)} fill={seg.color} />
+            })
+          )}
         </svg>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="num font-heading text-2xl font-extrabold">{toFa(progress)}٪</span>
-          <span className="text-xs text-muted-foreground">پرداخت شده</span>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6">
+          <span className="num font-heading text-xl font-extrabold leading-tight">{toFa(progress)}٪</span>
+          <span className="whitespace-nowrap text-[11px] text-muted-foreground">پرداخت شده</span>
         </div>
       </div>
       <div className="w-full space-y-2">

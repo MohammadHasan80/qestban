@@ -4,7 +4,7 @@ import JalaliDatePicker from '../ui/JalaliDatePicker'
 import { Minus, Plus, Paperclip, X } from '../lib/icons'
 import { entities } from '../lib/store'
 import { useToast } from '../ui/Toast'
-import { toFa, compactMoney, formatMoney, parseDigits } from '../lib/format'
+import { toFa, compactMoney, formatMoney, parseDigits, groupFa, rawDigits } from '../lib/format'
 import { todayStr, addJalaaliMonths } from '../lib/jalaali'
 import { fileToReceiptDataUrl } from '../lib/image'
 
@@ -25,11 +25,11 @@ function Field({ label, hint, children }) {
   )
 }
 
-const onlyDigits = (s, max = 2) => s.replace(/[^\d]/g, '').slice(0, max)
-const clamp = (s, min, max) => {
+const onlyDigits = (s, max = 4) => s.replace(/[^\d]/g, '').slice(0, max)
+const clampMin = (s, min) => {
   const n = parseInt(s, 10)
-  if (!Number.isFinite(n)) return String(min)
-  return String(Math.min(max, Math.max(min, n)))
+  if (!Number.isFinite(n) || n < min) return String(min)
+  return String(n)
 }
 
 // فرم ثبت/ویرایش قسط — مثل اپ اصلی (چندقسطی با plan_id + رسید)
@@ -62,8 +62,8 @@ export default function InstallmentFormSheet({ open, onOpenChange, installment, 
 
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }))
   const amount = parseDigits(form.amount)
-  const count = Math.min(60, Math.max(1, parseInt(form.count, 10) || 1))
-  const interval = Math.min(36, Math.max(1, parseInt(form.interval, 10) || 1))
+  const count = Math.max(1, parseInt(form.count, 10) || 1)
+  const interval = Math.max(1, parseInt(form.interval, 10) || 1)
 
   async function onReceiptFile(e) {
     const file = e.target.files?.[0]
@@ -178,8 +178,8 @@ export default function InstallmentFormSheet({ open, onOpenChange, installment, 
 
           <Field label="مبلغ هر قسط (تومان)" hint={amount > 0 ? compactMoney(amount) : ''}>
             <input
-              value={form.amount}
-              onChange={(e) => set('amount', e.target.value.replace(/[^\d]/g, ''))}
+              value={groupFa(form.amount)}
+              onChange={(e) => set('amount', rawDigits(e.target.value))}
               inputMode="numeric"
               placeholder="۰"
               dir="ltr"
@@ -188,7 +188,7 @@ export default function InstallmentFormSheet({ open, onOpenChange, installment, 
           </Field>
 
           {!isEdit && (
-            <Field label="تعداد اقساط" hint={`حداکثر ${toFa(60)}`}>
+            <Field label="تعداد اقساط">
               <div className="flex items-center justify-between rounded-xl border border-input bg-background px-2">
                 <button
                   type="button"
@@ -199,17 +199,17 @@ export default function InstallmentFormSheet({ open, onOpenChange, installment, 
                   <Minus className="h-4 w-4" />
                 </button>
                 <input
-                  value={form.count}
-                  onChange={(e) => set('count', onlyDigits(e.target.value, 2))}
-                  onBlur={() => set('count', clamp(form.count, 1, 60))}
+                  value={toFa(form.count)}
+                  onChange={(e) => set('count', onlyDigits(e.target.value, 4))}
+                  onBlur={() => set('count', clampMin(form.count, 1))}
                   inputMode="numeric"
                   aria-label="تعداد اقساط"
                   placeholder="۱"
-                  className="num h-11 w-20 bg-transparent text-center font-heading text-lg font-bold outline-none"
+                  className="num h-11 w-24 bg-transparent text-center font-heading text-lg font-bold outline-none"
                 />
                 <button
                   type="button"
-                  onClick={() => set('count', String(Math.min(60, count + 1)))}
+                  onClick={() => set('count', String(count + 1))}
                   aria-label="افزایش تعداد"
                   className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground active:bg-muted"
                 >
@@ -231,17 +231,17 @@ export default function InstallmentFormSheet({ open, onOpenChange, installment, 
                   <Minus className="h-4 w-4" />
                 </button>
                 <input
-                  value={form.interval}
-                  onChange={(e) => set('interval', onlyDigits(e.target.value, 2))}
-                  onBlur={() => set('interval', clamp(form.interval, 1, 36))}
+                  value={toFa(form.interval)}
+                  onChange={(e) => set('interval', onlyDigits(e.target.value, 3))}
+                  onBlur={() => set('interval', clampMin(form.interval, 1))}
                   inputMode="numeric"
                   aria-label="فاصله بین اقساط به ماه"
                   placeholder="۱"
-                  className="num h-11 w-20 bg-transparent text-center font-heading text-lg font-bold outline-none"
+                  className="num h-11 w-24 bg-transparent text-center font-heading text-lg font-bold outline-none"
                 />
                 <button
                   type="button"
-                  onClick={() => set('interval', String(Math.min(36, interval + 1)))}
+                  onClick={() => set('interval', String(interval + 1))}
                   aria-label="افزایش فاصله"
                   className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground active:bg-muted"
                 >
